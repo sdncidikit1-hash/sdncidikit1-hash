@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Game Daftar Menu Masakan — Roda & Tebak</title>
+  <style>
+    :root{--bg:#f6fbff;--card:#ffffff;--accent:#2563eb;--muted:#6b7280}
+    *{box-sizing:border-box}
+    body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial; margin:0; background:linear-gradient(180deg,var(--bg),#eef6ff); color:#0f172a}
+    .container{max-width:980px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;gap:16px}
+    .logo{width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,#fff,#f0f9ff);display:grid;place-items:center;box-shadow:0 6px 18px rgba(37,99,235,0.12)}
+    .logo b{color:var(--accent);font-size:22px}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:6px 0 18px;color:var(--muted)}
+
+    .grid{display:grid;grid-template-columns:1fr 380px;gap:18px}
+    .card{background:var(--card);padding:16px;border-radius:14px;box-shadow:0 6px 18px rgba(15,23,42,0.04)}
+
+    /* Wheel */
+    .wheel-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+    #wheel{width:320px;height:320px;border-radius:50%;overflow:hidden;position:relative;border:10px solid #fff;box-shadow:0 8px 30px rgba(2,6,23,0.08)}
+    .pointer{position:absolute;top:-12px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-bottom:18px solid var(--accent);z-index:10}
+    #spinBtn{background:var(--accent);color:#fff;padding:12px 18px;border-radius:10px;border:0;font-weight:600;cursor:pointer}
+    #spinBtn:active{transform:translateY(1px)}
+
+    .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .small{font-size:13px;color:var(--muted)}
+
+    /* Dish list */
+    .dish-list{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .dish{padding:8px;border-radius:8px;background:linear-gradient(180deg,#fff,#fbfdff);display:flex;align-items:center;gap:10px;border:1px solid #f1f5f9}
+    .dish .emoji{font-size:22px}
+    .dish .name{font-weight:600}
+    .dish .meta{font-size:12px;color:var(--muted)}
+
+    /* Modal */
+    .modal{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:none;align-items:center;justify-content:center;padding:20px}
+    .modal.open{display:flex}
+    .modal .modal-card{max-width:700px;width:100%;background:#fff;padding:18px;border-radius:12px}
+
+    /* Guess game */
+    .guess-area{display:flex;flex-direction:column;gap:12px}
+    .hint{font-size:14px;color:var(--muted)}
+    input[type=text]{padding:10px;border:1px solid #e6eefb;border-radius:8px;width:100%}
+    button.secondary{background:#fff;border:1px solid #e2e8f0;padding:10px 12px;border-radius:8px;cursor:pointer}
+
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+
+    /* Responsive */
+    @media (max-width:880px){.grid{grid-template-columns:1fr;}.logo{width:52px;height:52px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo"><b>🍽️</b></div>
+      <div>
+        <h1>Game Daftar Menu Masakan — Roda & Tebak</h1>
+        <p class="lead">Putar roda untuk memilih menu atau main tebak masakan. Klik sebuah menu untuk melihat resep singkat. Data disimpan secara lokal.</p>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <section class="wheel-wrap">
+          <div style="position:relative;">
+            <div class="pointer"></div>
+            <canvas id="wheel" width="320" height="320" aria-label="Roda Menu"></canvas>
+          </div>
+
+          <div class="controls">
+            <button id="spinBtn">Putar Roda</button>
+            <div class="small">Poin: <span id="score">0</span></div>
+            <button class="secondary" id="addSample">Tambah Contoh Menu</button>
+            <button class="secondary" id="editMenuBtn">Edit Menu</button>
+          </div>
+
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+            <div class="small">Hasil putaran: <b id="lastResult">-</b></div>
+            <div class="small">Waktu putar: <span id="spinCount">0</span></div>
+          </div>
+        </section>
+
+        <hr style="margin:14px 0;border:none;border-top:1px solid #eef2ff">
+
+        <section>
+          <h3 style="margin:4px 0 10px">Tebak Masakan</h3>
+          <div class="card guess-area" style="padding:12px">
+            <div class="hint">Petunjuk: <span id="clue">-</span></div>
+            <input id="guessInput" type="text" placeholder="Tulis jawabanmu di sini..." autocomplete="off">
+            <div style="display:flex;gap:8px">
+              <button id="guessBtn" class="secondary">Tebak</button>
+              <button id="newClue" class="secondary">Soal Baru</button>
+              <div style="flex:1"></div>
+              <div class="small">Skor Tebak: <span id="guessScore">0</span></div>
+            </div>
+            <div id="guessFeedback" class="small" style="margin-top:6px"></div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="card">
+        <h3 style="margin-top:0">Daftar Menu</h3>
+        <div class="dish-list" id="dishList"></div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid #eef2ff">
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="nameInput" placeholder="Nama masakan (contoh: Nasi Goreng)" style="flex:1;padding:8px;border-radius:8px;border:1px solid #e6eefb">
+          <button id="addBtn" class="secondary">Tambah</button>
+        </div>
+        <textarea id="recipeInput" placeholder="Resep singkat / bahan" style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px solid #e6eefb"></textarea>
+
+        <div style="margin-top:10px;display:flex;gap:8px">
+          <button id="saveBtn" class="secondary">Simpan Menu</button>
+          <button id="resetBtn" class="secondary">Reset</button>
+        </div>
+
+        <footer>
+          Tip: klik nama masakan untuk melihat resep. Menu disimpan di browser (localStorage).
+        </footer>
+      </aside>
+    </div>
+
+    <!-- Modal -->
+    <div id="modal" class="modal" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <h3 id="modalTitle">Judul</h3>
+        <p id="modalBody"></p>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+          <button id="closeModal" class="secondary">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Basic data model
+    const defaultDishes = [
+      {name:'Nasi Goreng',emoji:'🍚', recipe:'Nasi, telur, kecap, bawang, garam.'},
+      {name:'Sate Ayam',emoji:'🍢', recipe:'Daging ayam, tusuk sate, bumbu kacang.'},
+      {name:'Soto Ayam',emoji:'🍲', recipe:'Ayam, bumbu soto, soun, telur.'},
+      {name:'Gado-gado',emoji:'🥗', recipe:'Sayur rebus, tahu, tempe, bumbu kacang.'},
+      {name:'Mie Goreng',emoji:'🍜', recipe:'Mie, sayur, kecap, telur.'},
+      {name:'Sambal Terong',emoji:'🍆', recipe:'Terong, sambal, bawang.'},
+      {name:'Pecel Lele',emoji:'🐟', recipe:'Ikan lele goreng, sambal, lalap.'},
+      {name:'Bakso',emoji:'🍢', recipe:'Bakso sapi, kuah, mie.'}
+    ];
+
+    const canvas = document.getElementById('wheel');
+    const ctx = canvas.getContext('2d');
+    let dishes = load() || defaultDishes.slice();
+    let angle = 0; let spinning=false; let score=0; let spinCount=0;
+
+    function drawWheel(){
+      const cx = canvas.width/2, cy = canvas.height/2, r = 150;
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      const n = Math.max(1,dishes.length);
+      for(let i=0;i<n;i++){
+        const start = (i/n)*Math.PI*2 + angle;
+        const end = ((i+1)/n)*Math.PI*2 + angle;
+        ctx.beginPath();
+        ctx.moveTo(cx,cy);
+        ctx.arc(cx,cy,r,start,end);
+        ctx.closePath();
+        ctx.fillStyle = i%2===0? '#fff':'#f8fbff';
+        ctx.fill();
+        // slice label
+        ctx.save();
+        ctx.translate(cx,cy);
+        const mid = (start+end)/2;
+        ctx.rotate(mid);
+        ctx.textAlign='right';
+        ctx.fillStyle='#0f172a';
+        ctx.font='14px Inter, sans-serif';
+        ctx.fillText(dishes[i].emoji + ' ' + dishes[i].name, r-10, 6);
+        ctx.restore();
+      }
+      // center circle
+      ctx.beginPath();ctx.arc(cx,cy,42,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
+      ctx.fillStyle='var(--accent)';ctx.font='16px Inter, sans-serif';ctx.textAlign='center';ctx.fillText('MENU',cx,cy+6);
+    }
+
+    function spinWheel(){
+      if(spinning || dishes.length===0) return;
+      spinning=true; document.getElementById('spinBtn').disabled=true;
+      const n = dishes.length;
+      const randSlice = Math.floor(Math.random()*n);
+      const sliceAngle = (2*Math.PI)/n;
+      // target angle so that pointer lands at randSlice
+      const target = -(randSlice*sliceAngle) + (sliceAngle/2);
+      // add multiple rotations
+      const rotations = 6 + Math.floor(Math.random()*3);
+      const finalAngle = target - rotations*2*Math.PI;
+      const start = angle;
+      const duration = 3000 + Math.random()*1500;
+      const startTime = performance.now();
+
+      function animate(now){
+        const t = Math.min(1,(now-startTime)/duration);
+        // ease out cubic
+        const ease = 1 - Math.pow(1-t,3);
+        angle = start + (finalAngle-start)*ease;
+        drawWheel();
+        if(t<1) requestAnimationFrame(animate);
+        else{
+          spinning=false; document.getElementById('spinBtn').disabled=false;
+          const chosen = ((-angle + sliceAngle/2)%(2*Math.PI) + 2*Math.PI)%(2*Math.PI);
+          const idx = Math.floor(chosen / sliceAngle) % n;
+          const dish = dishes[idx];
+          document.getElementById('lastResult').textContent = dish.name;
+          spinCount++; document.getElementById('spinCount').textContent = spinCount;
+          // reward points
+          score += 5; document.getElementById('score').textContent = score;
+          showModal(dish.name, dish.recipe);
+        }
+      }
+      requestAnimationFrame(animate);
+    }
+
+    // dish list UI
+    function renderDishList(){
+      const container = document.getElementById('dishList'); container.innerHTML='';
+      dishes.forEach((d,i)=>{
+        const el = document.createElement('div'); el.className='dish';
+        el.innerHTML = `<div class="emoji">${d.emoji||'🍽️'}</div><div style="flex:1"><div class="name">${d.name}</div><div class="meta">${(d.recipe||'').slice(0,40)}${d.recipe&&d.recipe.length>40?'...':''}</div></div><button data-i="${i}" class="secondary">Lihat</button>`;
+        container.appendChild(el);
+        el.querySelector('button').addEventListener('click',()=>{ showModal(d.name,d.recipe)});
+      });
+    }
+
+    function showModal(title, body){
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').textContent = body || 'Resep tidak tersedia.';
+      document.getElementById('modal').classList.add('open');
+    }
+
+    document.getElementById('closeModal').addEventListener('click',()=>document.getElementById('modal').classList.remove('open'));
+    document.getElementById('spinBtn').addEventListener('click',spinWheel);
+
+    // manage menu items
+    document.getElementById('addBtn').addEventListener('click',()=>{
+      const name = document.getElementById('nameInput').value.trim();
+      const recipe = document.getElementById('recipeInput').value.trim();
+      if(!name) return alert('Isi nama masakan terlebih dahulu');
+      dishes.push({name,emoji:guessEmoji(name),recipe});
+      renderDishList(); drawWheel(); save();
+      document.getElementById('nameInput').value=''; document.getElementById('recipeInput').value='';
+    });
+
+    document.getElementById('saveBtn').addEventListener('click',()=>{ save(); alert('Menu tersimpan di browser (localStorage).') });
+    document.getElementById('resetBtn').addEventListener('click',()=>{ if(confirm('Reset menu ke contoh bawaan?')){dishes = defaultDishes.slice(); save(); renderDishList(); drawWheel();}});
+    document.getElementById('addSample').addEventListener('click',()=>{ dishes = dishes.concat(defaultDishes.filter(d=>!dishes.some(x=>x.name===d.name))); save(); renderDishList(); drawWheel(); });
+    document.getElementById('editMenuBtn').addEventListener('click',()=>{
+      const txt = prompt('Masukkan JSON array menu (contoh: [{"name":"Nasi Goreng","emoji":"🍚","recipe":"..."}])', JSON.stringify(dishes,null,2));
+      try{ if(txt){ const parsed = JSON.parse(txt); if(Array.isArray(parsed)){ dishes = parsed; save(); renderDishList(); drawWheel(); } else alert('Format harus array JSON'); }} catch(e){alert('JSON tidak valid: '+e.message)}
+    });
+
+    function save(){ localStorage.setItem('game_menus', JSON.stringify(dishes)); }
+    function load(){ try{ return JSON.parse(localStorage.getItem('game_menus')); }catch(e){return null} }
+
+    function guessEmoji(name){ // small heuristic
+      const n = name.toLowerCase();
+      if(n.includes('nasi')) return '🍚';
+      if(n.includes('mie')||n.includes('bakmi')) return '🍜';
+      if(n.includes('sate')) return '🍢';
+      if(n.includes('ayam')) return '🍗';
+      if(n.includes('ikan')||n.includes('lele')) return '🐟';
+      if(n.includes('soto')||n.includes('sup')) return '🍲';
+      return '🍽️';
+    }
+
+    // Guess game logic
+    let clueDish=null; let guessScore=0;
+    function newClue(){ if(dishes.length===0) return; clueDish = dishes[Math.floor(Math.random()*dishes.length)];
+      // make a clue by revealing some letters
+      const name = clueDish.name;
+      const reveal = Math.max(1, Math.floor(name.replace(/\s+/g,'').length/3));
+      let masked = name.split('').map(ch=> ch===' ' ? ' ' : '_');
+      let indices = [...Array(name.length).keys()].filter(i=>name[i]!==' ');
+      shuffle(indices);
+      indices.slice(0,reveal).forEach(i=>{ masked[i]=name[i]; });
+      document.getElementById('clue').textContent = masked.join('');
+      document.getElementById('guessFeedback').textContent = '';
+    }
+    function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]] } }
+
+    document.getElementById('newClue').addEventListener('click',()=>{ newClue(); });
+    document.getElementById('guessBtn').addEventListener('click',()=>{
+      const val = document.getElementById('guessInput').value.trim().toLowerCase();
+      if(!clueDish) return alert('Minta soal baru dulu');
+      if(!val) return;
+      if(val===clueDish.name.toLowerCase()){
+        guessScore += 3; document.getElementById('guessScore').textContent = guessScore;
+        document.getElementById('guessFeedback').textContent = 'Benar! +3 poin.';
+        document.getElementById('guessInput').value=''; newClue();
+      } else {
+        document.getElementById('guessFeedback').textContent = 'Salah. Coba lagi.';
+      }
+    });
+
+    // initial render
+    renderDishList(); drawWheel(); newClue();
+    document.getElementById('score').textContent = score;
+    document.getElementById('spinCount').textContent = spinCount;
+
+    // accessibility: close modal on outside click
+    document.getElementById('modal').addEventListener('click',(e)=>{ if(e.target===e.currentTarget) e.currentTarget.classList.remove('open') });
+  </script>
+</body>
+</html>
